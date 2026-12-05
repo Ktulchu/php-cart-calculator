@@ -1,6 +1,6 @@
 # Демонстрационное приложение
 
-Минимальное приложение Yii2 для ветки `stage`. Главная страница проверяет загрузку локального пакета и подключение к SQLite. Модуль `api` зарегистрирован для будущих маршрутов `GET /api/catalog` и `POST /api/cart/calculate`.
+Минимальное приложение Yii2 для ветки `stage`. Главная страница проверяет загрузку локального пакета и подключение к SQLite. Модуль `api` предоставляет каталог и расчёт корзины в JSON.
 
 ## Запуск
 
@@ -48,6 +48,56 @@ demo/
 В демо есть два юридических лица, пять товаров, пять категорий с наследованием акций, три покупателя со скидками 5%, 10% и 15%, четыре промокода и два варианта доставки. Бесплатная обычная доставка и подарок имеют общий порог 5 000 ₽.
 
 Модели находятся в `app\models` и реализуют входные контракты пакета. Перед расчётом товары загружаются с `with('categories')`, а категории — с `with('categoryPromotions')` и `indexBy('id')`. В набор категорий входят и непосредственные категории товаров, и их предки. Методы контрактов используют только уже загруженные связи.
+
+## REST API
+
+### `GET /api/catalog`
+
+```sh
+curl -H 'Accept: application/json' http://127.0.0.1:8080/api/catalog
+```
+
+Фрагмент ответа `200 OK` с одной записью из каждой коллекции.
+
+```json
+{
+  "products": [{"id": 1, "name": "Чёрный чай", "price": 640, "legal_entity_id": 1, "category_ids": [2, 5]}],
+  "categories": [{"id": 2, "name": "Чай", "parent_id": 1, "is_visible": true}],
+  "legal_entities": [{"id": 1, "name": "ООО «Чай и кофе»"}],
+  "users": [{"id": 1, "username": "regular", "discount_percent": 5}],
+  "delivery_types": [{"code": "standard", "is_express": false, "price": 350}]
+}
+```
+
+### `POST /api/cart/calculate`
+
+```sh
+curl -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  --data '{"items":[{"product_id":1,"quantity":2},{"product_id":3,"quantity":1}],"user_id":1,"promo_code":"SALE10","delivery_type":"standard"}' \
+  http://127.0.0.1:8080/api/cart/calculate
+```
+
+`items` — обязательный массив, в том числе пустой. Идентификаторы передаются целыми положительными числами, количество может быть дробным. Отсутствие `user_id` или значение `null` означает гостя. `promo_code` и `delivery_type` можно опустить. Ввод `user_id` предназначен только для демо. В реальном приложении покупателя определяет авторизация.
+
+Ответ `200 OK` содержит результаты категорийного расчёта. Остальные параметры подготавливаются для калькулятора, а неизвестный промокод не препятствует расчёту. Денежные значения указаны в рублях.
+
+```json
+{
+  "items": [
+    {"product_id": 1, "quantity": 2, "original_total": 1280, "category_discount_percent": 12.5, "category_discount_amount": 160, "total_after_category_discount": 1120},
+    {"product_id": 3, "quantity": 1, "original_total": 2600, "category_discount_percent": 15, "category_discount_amount": 390, "total_after_category_discount": 2210}
+  ],
+  "original_total": 3880,
+  "category_discount_amount": 550,
+  "total_after_category_discount": 3330
+}
+```
+
+Yii2 возвращает `400` для некорректного JSON или значения верхнего уровня, отличного от объекта, `415` для неподдерживаемого типа содержимого и `422` для ошибок полей. Например, при `quantity: 0` в первой позиции ответ `422` выглядит так.
+
+```json
+[{"field": "items[0].quantity", "message": "Количество должно быть конечным положительным числом."}]
+```
 
 ## Подключение пакета
 
