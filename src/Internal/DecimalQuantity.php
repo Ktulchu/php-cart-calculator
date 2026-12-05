@@ -102,6 +102,17 @@ final readonly class DecimalQuantity
         return (int) substr($digits, 0, $length) * $kopecksPerUnit;
     }
 
+    /** Сравнивает значение в рублях с суммой в копейках, сохраняя весь десятичный остаток. */
+    public function exceedsAmountInKopecks(int $amount): bool
+    {
+        $scale = max($this->scale, 2);
+        $threshold = $this->digits . str_repeat('0', $scale - $this->scale);
+        $base = ltrim($amount . str_repeat('0', $scale - 2), '0');
+        $lengthComparison = strlen($threshold) <=> strlen($base);
+
+        return $lengthComparison > 0 || ($lengthComparison === 0 && strcmp($threshold, $base) > 0);
+    }
+
     private function multiplyDigits(int $factor): string
     {
         // Отделяем единицы множителя, чтобы произведение цифры и перенос помещались в int.

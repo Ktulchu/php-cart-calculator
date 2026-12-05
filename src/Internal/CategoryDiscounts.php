@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Ktulchu\CartCalculator\Internal;
 
-use DateTimeImmutable;
-use DateTimeZone;
 use InvalidArgumentException;
 use Ktulchu\CartCalculator\Contracts\CategoryInterface;
 use Ktulchu\CartCalculator\Contracts\CategoryPromotionInterface;
@@ -17,9 +15,8 @@ final readonly class CategoryDiscounts
     private array $percentByCategory;
 
     /** @param array<int|string, CategoryInterface> $categories */
-    public function __construct(array $categories, ?DateTimeImmutable $calculationTime)
+    public function __construct(array $categories, ?string $date)
     {
-        $date = $calculationTime?->setTimezone(new DateTimeZone('Europe/Moscow'))->format('Y-m-d');
         $parents = [];
         $ownPercents = [];
         foreach ($categories as $id => $category) {
@@ -93,20 +90,14 @@ final readonly class CategoryDiscounts
             if (!is_finite($percent) || $percent < 0.0 || $percent > 100.0) {
                 throw new InvalidArgumentException('Процент категорийной скидки должен быть от 0 до 100.');
             }
-            if (!$this->isCalendarDate($start) || !$this->isCalendarDate($end) || $start > $end) {
+            if (!PromotionPeriod::isValid($start, $end)) {
                 throw new InvalidArgumentException('Некорректный период действия категорийной акции.');
             }
-            if ($visible && strlen($date) === 10 && $start <= $date && $date <= $end) {
+            if ($visible && PromotionPeriod::includes($start, $end, $date)) {
                 $maximum = max($maximum, $percent);
             }
         }
 
         return $maximum;
-    }
-
-    private function isCalendarDate(string $date): bool
-    {
-        return preg_match('/\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/', $date, $parts) === 1
-            && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
     }
 }
