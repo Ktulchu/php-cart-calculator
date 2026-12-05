@@ -68,7 +68,9 @@ final class CartController extends Controller
     private function prepareRequest(CartInput $input): ?CartRequest
     {
         $productIds = array_column($input->items, 'product_id');
-        $products = Product::find()->where(['id' => $productIds])->with('categories')->indexBy('id')->all();
+        $gift = GiftConditions::find()->one();
+        $lookupIds = $gift === null ? $productIds : [...$productIds, $gift->getProductId()];
+        $products = Product::find()->where(['id' => $lookupIds])->with('categories')->indexBy('id')->all();
         foreach ($productIds as $index => $productId) {
             if (!isset($products[$productId])) {
                 $input->addError("items[$index].product_id", "Товар с идентификатором $productId не найден.");
@@ -105,7 +107,7 @@ final class CartController extends Controller
             requestedPromoCode: $input->promo_code,
             promoCode: $promoCode,
             deliveryConditions: $delivery,
-            giftConditions: GiftConditions::find()->one(),
+            giftConditions: $gift,
         );
     }
 
@@ -119,10 +121,24 @@ final class CartController extends Controller
                 'category_discount_percent' => $line->getCategoryDiscountPercent(),
                 'category_discount_amount' => $line->getCategoryDiscountAmount(),
                 'total_after_category_discount' => $line->getTotalAfterCategoryDiscount(),
+                'personal_discount_amount' => $line->getPersonalDiscountAmount(),
+                'total_after_personal_discount' => $line->getTotalAfterPersonalDiscount(),
+                'promo_code_discount_amount' => $line->getPromoCodeDiscountAmount(),
+                'total_after_discounts' => $line->getTotalAfterDiscounts(),
+                'is_gift' => $line->isGift(),
             ], $result->getLines()),
             'original_total' => $result->getOriginalTotal(),
             'category_discount_amount' => $result->getCategoryDiscountAmount(),
             'total_after_category_discount' => $result->getTotalAfterCategoryDiscount(),
+            'personal_discount_amount' => $result->getPersonalDiscountAmount(),
+            'promo_code_discount_amount' => $result->getPromoCodeDiscountAmount(),
+            'total_discount_amount' => $result->getTotalDiscountAmount(),
+            'total_after_discounts' => $result->getTotalAfterDiscounts(),
+            'promo_code_applied' => $result->isPromoCodeApplied(),
+            'promo_code_rejection_reason' => $result->getPromoCodeRejectionReason(),
+            'delivery_amount' => $result->getDeliveryAmount(),
+            'order_total' => $result->getOrderTotal(),
+            'payments' => $result->getPayments(),
         ];
     }
 }

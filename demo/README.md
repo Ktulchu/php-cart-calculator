@@ -47,7 +47,7 @@ demo/
 
 В демо есть два юридических лица, пять товаров, пять категорий с наследованием акций, три покупателя со скидками 5%, 10% и 15%, четыре промокода и два варианта доставки. Бесплатная обычная доставка и подарок имеют общий порог 5 000 ₽.
 
-Модели находятся в `app\models` и реализуют входные контракты пакета. Перед расчётом товары загружаются с `with('categories')`, а категории — с `with('categoryPromotions')` и `indexBy('id')`. В набор категорий входят и непосредственные категории товаров, и их предки. Методы контрактов используют только уже загруженные связи.
+Модели находятся в `app\models` и реализуют входные контракты пакета. Перед расчётом товары загружаются с `with('categories')`, а категории — с `with('categoryPromotions')` и `indexBy('id')`. Вместе с товарами корзины загружается товар-подарок из условий акции. Калькулятор сам добавляет подарочную строку при выполнении условий. В набор категорий входят и непосредственные категории товаров, и их предки. Методы контрактов используют только уже загруженные связи.
 
 ## REST API
 
@@ -79,19 +79,57 @@ curl -H 'Content-Type: application/json' -H 'Accept: application/json' \
 
 `items` — обязательный массив, в том числе пустой. Идентификаторы передаются целыми положительными числами, количество может быть дробным. Отсутствие `user_id` или значение `null` означает гостя. `promo_code` и `delivery_type` можно опустить. Ввод `user_id` предназначен только для демо. В реальном приложении покупателя определяет авторизация.
 
-Ответ `200 OK` содержит результаты категорийного расчёта. Остальные параметры подготавливаются для калькулятора, а неизвестный промокод не препятствует расчёту. Денежные значения указаны в рублях.
+Ответ `200 OK` содержит детализацию скидок, доставку, итог заказа и платежи. Денежные значения указаны в рублях. Подарок возвращается отдельной строкой с `is_gift: true` и нулевой стоимостью.
 
 ```json
 {
   "items": [
-    {"product_id": 1, "quantity": 2, "original_total": 1280, "category_discount_percent": 12.5, "category_discount_amount": 160, "total_after_category_discount": 1120},
-    {"product_id": 3, "quantity": 1, "original_total": 2600, "category_discount_percent": 15, "category_discount_amount": 390, "total_after_category_discount": 2210}
+    {
+      "product_id": 1,
+      "quantity": 2,
+      "original_total": 1280,
+      "category_discount_percent": 12.5,
+      "category_discount_amount": 160,
+      "total_after_category_discount": 1120,
+      "personal_discount_amount": 56,
+      "total_after_personal_discount": 1064,
+      "promo_code_discount_amount": 106.4,
+      "total_after_discounts": 957.6,
+      "is_gift": false
+    },
+    {
+      "product_id": 3,
+      "quantity": 1,
+      "original_total": 2600,
+      "category_discount_percent": 15,
+      "category_discount_amount": 390,
+      "total_after_category_discount": 2210,
+      "personal_discount_amount": 110.5,
+      "total_after_personal_discount": 2099.5,
+      "promo_code_discount_amount": 209.95,
+      "total_after_discounts": 1889.55,
+      "is_gift": false
+    }
   ],
   "original_total": 3880,
   "category_discount_amount": 550,
-  "total_after_category_discount": 3330
+  "total_after_category_discount": 3330,
+  "personal_discount_amount": 166.5,
+  "promo_code_discount_amount": 316.35,
+  "total_discount_amount": 1032.85,
+  "total_after_discounts": 2847.15,
+  "promo_code_applied": true,
+  "promo_code_rejection_reason": null,
+  "delivery_amount": 350,
+  "order_total": 3197.15,
+  "payments": [
+    {"legal_entity_id": 1, "amount": 1307.6},
+    {"legal_entity_id": 2, "amount": 1889.55}
+  ]
 }
 ```
+
+Неизвестный и просроченный промокоды возвращают обычный результат расчёта с `promo_code_applied: false`. Поле `promo_code_rejection_reason` содержит `unknown_code` или `outside_period` соответственно.
 
 Yii2 возвращает `400` для некорректного JSON или значения верхнего уровня, отличного от объекта, `415` для неподдерживаемого типа содержимого и `422` для ошибок полей. Например, при `quantity: 0` в первой позиции ответ `422` выглядит так.
 
