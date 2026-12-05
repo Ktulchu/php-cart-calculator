@@ -11,6 +11,8 @@ use Ktulchu\CartCalculator\Contracts\CartRequestInterface;
 use Ktulchu\CartCalculator\Contracts\CartResultInterface;
 use Ktulchu\CartCalculator\Internal\CategoryDiscounts;
 use Ktulchu\CartCalculator\Internal\DecimalQuantity;
+use Ktulchu\CartCalculator\Internal\PromoCodeDiscount;
+use Ktulchu\CartCalculator\Internal\PromotionPeriod;
 use OverflowException;
 
 final class CartCalculator implements CartCalculatorInterface
@@ -19,10 +21,18 @@ final class CartCalculator implements CartCalculatorInterface
     {
         $positions = $this->groupPositions($request->getPositions());
         $roundToWholeRubles = $request->shouldRoundToWholeRubles();
-        $categoryDiscounts = new CategoryDiscounts($request->getCategories(), $request->getCalculationTime());
-        $lines = [];
+        $date = PromotionPeriod::moscowDate($request->getCalculationTime());
+        $categoryDiscounts = new CategoryDiscounts($request->getCategories(), $date);
+        $personalPercent = $request->getPersonalDiscountPercent();
+        if (!is_finite($personalPercent) || $personalPercent < 0.0 || $personalPercent > 100.0) {
+            throw new InvalidArgumentException('Процент персональной скидки должен быть от 0 до 100.');
+        }
+        $personalRate = $personalPercent > 0.0 ? DecimalQuantity::fromFloat($personalPercent) : null;
+
+        $linesBeforePromo = [];
         $totalInKopecks = 0;
-        $discountTotalInKopecks = 0;
+        $categoryTotalInKopecks = 0;
+        $personalTotalInKopecks = 0;
 
         foreach ($positions as [$productId, $quantity]) {
             $product = $request->findProduct($productId);
@@ -38,27 +48,67 @@ final class CartCalculator implements CartCalculatorInterface
             }
 
             $totalInKopecks += $lineInKopecks;
-            $percent = $categoryDiscounts->forProduct($product->getCategoryIds());
-            $discount = $percent > 0.0
-                ? DecimalQuantity::fromFloat($percent)->percentageOf($lineInKopecks, $roundToWholeRubles)
+            $categoryPercent = $categoryDiscounts->forProduct($product->getCategoryIds());
+            $categoryDiscount = $categoryPercent > 0.0
+                ? DecimalQuantity::fromFloat($categoryPercent)->percentageOf($lineInKopecks, $roundToWholeRubles)
                 : 0;
+            $afterCategory = $lineInKopecks - $categoryDiscount;
+            $personalDiscount = $personalRate?->percentageOf($afterCategory, $roundToWholeRubles) ?? 0;
             // Сумма скидок ограничена уже проверенной исходной стоимостью корзины.
-            $discountTotalInKopecks += $discount;
+            $categoryTotalInKopecks += $categoryDiscount;
+            $personalTotalInKopecks += $personalDiscount;
+            $linesBeforePromo[] = [
+                'productId' => $productId,
+                'quantity' => $quantity->toFloat(),
+                'original' => $lineInKopecks,
+                'categoryPercent' => $categoryPercent,
+                'categoryDiscount' => $categoryDiscount,
+                'afterCategory' => $afterCategory,
+                'personalDiscount' => $personalDiscount,
+                'afterPersonal' => $afterCategory - $personalDiscount,
+            ];
+        }
+
+        $afterCategoryInKopecks = $totalInKopecks - $categoryTotalInKopecks;
+        $afterPersonalInKopecks = $afterCategoryInKopecks - $personalTotalInKopecks;
+        [$promoPercent, $promoRejectionReason] = PromoCodeDiscount::evaluate(
+            $request,
+            $date,
+            $totalInKopecks,
+            $afterPersonalInKopecks,
+        );
+        $promoRate = $promoPercent !== null && $promoPercent > 0.0 ? DecimalQuantity::fromFloat($promoPercent) : null;
+
+        $lines = [];
+        $promoTotalInKopecks = 0;
+        foreach ($linesBeforePromo as $line) {
+            $promoDiscount = $promoRate?->percentageOf($line['afterPersonal'], $roundToWholeRubles) ?? 0;
+            $promoTotalInKopecks += $promoDiscount;
             $lines[] = new CartLine(
-                $productId,
-                $quantity->toFloat(),
-                $lineInKopecks / 100.0,
-                $percent,
-                $discount / 100.0,
-                ($lineInKopecks - $discount) / 100.0,
+                $line['productId'],
+                $line['quantity'],
+                $line['original'] / 100.0,
+                categoryDiscountPercent: $line['categoryPercent'],
+                categoryDiscountAmount: $line['categoryDiscount'] / 100.0,
+                totalAfterCategoryDiscount: $line['afterCategory'] / 100.0,
+                personalDiscountAmount: $line['personalDiscount'] / 100.0,
+                totalAfterPersonalDiscount: $line['afterPersonal'] / 100.0,
+                promoCodeDiscountAmount: $promoDiscount / 100.0,
+                totalAfterDiscounts: ($line['afterPersonal'] - $promoDiscount) / 100.0,
             );
         }
 
         return new CartResult(
             $lines,
             $totalInKopecks / 100.0,
-            $discountTotalInKopecks / 100.0,
-            ($totalInKopecks - $discountTotalInKopecks) / 100.0,
+            categoryDiscountAmount: $categoryTotalInKopecks / 100.0,
+            totalAfterCategoryDiscount: $afterCategoryInKopecks / 100.0,
+            personalDiscountAmount: $personalTotalInKopecks / 100.0,
+            promoCodeDiscountAmount: $promoTotalInKopecks / 100.0,
+            totalDiscountAmount: ($categoryTotalInKopecks + $personalTotalInKopecks + $promoTotalInKopecks) / 100.0,
+            totalAfterDiscounts: ($afterPersonalInKopecks - $promoTotalInKopecks) / 100.0,
+            promoCodeApplied: $promoPercent !== null,
+            promoCodeRejectionReason: $promoRejectionReason,
         );
     }
 

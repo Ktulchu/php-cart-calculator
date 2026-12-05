@@ -20,4 +20,16 @@ interface CartLineInterface
 
     /** Стоимость строки в рублях после категорийной скидки. */
     public function getTotalAfterCategoryDiscount(): float;
+
+    /** Сумма персональной скидки в рублях. */
+    public function getPersonalDiscountAmount(): float;
+
+    /** Стоимость строки в рублях после персональной скидки. */
+    public function getTotalAfterPersonalDiscount(): float;
+
+    /** Сумма скидки по промокоду в рублях. */
+    public function getPromoCodeDiscountAmount(): float;
+
+    /** Итоговая стоимость строки в рублях после всех скидок. */
+    public function getTotalAfterDiscounts(): float;
 }

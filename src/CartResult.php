@@ -15,6 +15,12 @@ final readonly class CartResult implements CartResultInterface
         private float $originalTotal,
         private float $categoryDiscountAmount = 0.0,
         private ?float $totalAfterCategoryDiscount = null,
+        private float $personalDiscountAmount = 0.0,
+        private float $promoCodeDiscountAmount = 0.0,
+        private ?float $totalDiscountAmount = null,
+        private ?float $totalAfterDiscounts = null,
+        private bool $promoCodeApplied = false,
+        private ?string $promoCodeRejectionReason = null,
     ) {
     }
 
@@ -36,5 +42,35 @@ final readonly class CartResult implements CartResultInterface
     public function getTotalAfterCategoryDiscount(): float
     {
         return $this->totalAfterCategoryDiscount ?? $this->originalTotal;
+    }
+
+    public function getPersonalDiscountAmount(): float
+    {
+        return $this->personalDiscountAmount;
+    }
+
+    public function getPromoCodeDiscountAmount(): float
+    {
+        return $this->promoCodeDiscountAmount;
+    }
+
+    public function getTotalDiscountAmount(): float
+    {
+        return $this->totalDiscountAmount ?? $this->categoryDiscountAmount;
+    }
+
+    public function getTotalAfterDiscounts(): float
+    {
+        return $this->totalAfterDiscounts ?? $this->getTotalAfterCategoryDiscount();
+    }
+
+    public function isPromoCodeApplied(): bool
+    {
+        return $this->promoCodeApplied;
+    }
+
+    public function getPromoCodeRejectionReason(): ?string
+    {
+        return $this->promoCodeRejectionReason;
     }
 }

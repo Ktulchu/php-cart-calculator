@@ -17,4 +17,21 @@ interface CartResultInterface
 
     /** Общая стоимость товаров в рублях после категорийных скидок. */
     public function getTotalAfterCategoryDiscount(): float;
+
+    /** Общая сумма персональных скидок в рублях. */
+    public function getPersonalDiscountAmount(): float;
+
+    /** Общая сумма скидок по промокоду в рублях. */
+    public function getPromoCodeDiscountAmount(): float;
+
+    /** Общая сумма всех скидок в рублях. */
+    public function getTotalDiscountAmount(): float;
+
+    /** Итоговая стоимость товаров в рублях после всех скидок. */
+    public function getTotalAfterDiscounts(): float;
+
+    public function isPromoCodeApplied(): bool;
+
+    /** @return 'unknown_code'|'code_mismatch'|'outside_period'|'minimum_not_met'|null */
+    public function getPromoCodeRejectionReason(): ?string;
 }
