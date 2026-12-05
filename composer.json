@@ -1,0 +1,22 @@
+{
+    "name": "ktulchu/php-cart-calculator",
+    "description": "Независимый пакет для расчёта стоимости корзины интернет-магазина",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ktulchu\\CartCalculator\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Ktulchu\\CartCalculator\\Tests\\": "tests/"
+        }
+    }
+}
