@@ -69,7 +69,24 @@ final readonly class DecimalQuantity
 
     public function costInKopecks(int $unitPriceInKopecks, bool $roundToWholeRubles): int
     {
-        $digits = $this->multiplyDigits(intdiv($unitPriceInKopecks, 100));
+        return $this->ceilInKopecks(
+            $this->multiplyDigits(intdiv($unitPriceInKopecks, 100)),
+            $roundToWholeRubles,
+            'Стоимость товарной строки не помещается в целое число копеек.',
+        );
+    }
+
+    public function roundUpToKopecks(bool $roundToWholeRubles): int
+    {
+        return $this->ceilInKopecks(
+            $this->digits,
+            $roundToWholeRubles,
+            'Денежная сумма не помещается в целое число копеек.',
+        );
+    }
+
+    private function ceilInKopecks(string $digits, bool $roundToWholeRubles, string $overflowMessage): int
+    {
         $kopecksPerUnit = $roundToWholeRubles ? 100 : 1;
         $precision = $roundToWholeRubles ? 0 : 2;
         $shift = $this->scale - $precision;
@@ -86,7 +103,7 @@ final readonly class DecimalQuantity
 
         $units = (int) $whole;
         if ((string) $units !== $whole || $units > intdiv(PHP_INT_MAX, $kopecksPerUnit) - $increment) {
-            throw new OverflowException('Стоимость товарной строки не помещается в целое число копеек.');
+            throw new OverflowException($overflowMessage);
         }
 
         return ($units + $increment) * $kopecksPerUnit;
