@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use OverflowException;
 
 /**
- * Хранит десятичное количество как цифры и число разрядов после точки.
+ * Хранит положительное десятичное число как цифры и число разрядов после точки.
  *
  * @internal
  */
@@ -69,17 +69,7 @@ final readonly class DecimalQuantity
 
     public function costInKopecks(int $unitPriceInKopecks, bool $roundToWholeRubles): int
     {
-        // Цена задана в целых рублях. Поразрядное умножение на эту величину не переполняет int.
-        $unitRubles = intdiv($unitPriceInKopecks, 100);
-        $carry = 0;
-        $reversed = '';
-        for ($index = strlen($this->digits) - 1; $index >= 0; --$index) {
-            $product = (int) $this->digits[$index] * $unitRubles + $carry;
-            $reversed .= (string) ($product % 10);
-            $carry = intdiv($product, 10);
-        }
-        $digits = ltrim($carry . strrev($reversed), '0');
-
+        $digits = $this->multiplyDigits(intdiv($unitPriceInKopecks, 100));
         $kopecksPerUnit = $roundToWholeRubles ? 100 : 1;
         $precision = $roundToWholeRubles ? 0 : 2;
         $shift = $this->scale - $precision;
@@ -100,5 +90,32 @@ final readonly class DecimalQuantity
         }
 
         return ($units + $increment) * $kopecksPerUnit;
+    }
+
+    /** Для процента не выше 100 результат ограничен исходной суммой. */
+    public function percentageOf(int $amountInKopecks, bool $roundToWholeRubles): int
+    {
+        $kopecksPerUnit = $roundToWholeRubles ? 100 : 1;
+        $digits = $this->multiplyDigits(intdiv($amountInKopecks, $kopecksPerUnit));
+        $length = max(0, strlen($digits) - $this->scale - 2);
+
+        return (int) substr($digits, 0, $length) * $kopecksPerUnit;
+    }
+
+    private function multiplyDigits(int $factor): string
+    {
+        // Отделяем единицы множителя, чтобы произведение цифры и перенос помещались в int.
+        $tens = intdiv($factor, 10);
+        $units = $factor % 10;
+        $carry = 0;
+        $reversed = '';
+        for ($index = strlen($this->digits) - 1; $index >= 0; --$index) {
+            $digit = (int) $this->digits[$index];
+            $ones = $digit * $units + $carry % 10;
+            $reversed .= (string) ($ones % 10);
+            $carry = $digit * $tens + intdiv($carry, 10) + intdiv($ones, 10);
+        }
+
+        return ltrim($carry . strrev($reversed), '0');
     }
 }

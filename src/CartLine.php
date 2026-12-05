@@ -10,6 +10,9 @@ final readonly class CartLine implements CartLineInterface
         private int|string $productId,
         private float $quantity,
         private float $originalTotal,
+        private float $categoryDiscountPercent = 0.0,
+        private float $categoryDiscountAmount = 0.0,
+        private ?float $totalAfterCategoryDiscount = null,
     ) {
     }
 
@@ -26,5 +29,20 @@ final readonly class CartLine implements CartLineInterface
     public function getOriginalTotal(): float
     {
         return $this->originalTotal;
+    }
+
+    public function getCategoryDiscountPercent(): float
+    {
+        return $this->categoryDiscountPercent;
+    }
+
+    public function getCategoryDiscountAmount(): float
+    {
+        return $this->categoryDiscountAmount;
+    }
+
+    public function getTotalAfterCategoryDiscount(): float
+    {
+        return $this->totalAfterCategoryDiscount ?? $this->originalTotal;
     }
 }

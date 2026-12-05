@@ -11,4 +11,10 @@ interface CartResultInterface
 
     /** Исходная стоимость всех товаров в рублях. */
     public function getOriginalTotal(): float;
+
+    /** Общая сумма категорийных скидок в рублях. */
+    public function getCategoryDiscountAmount(): float;
+
+    /** Общая стоимость товаров в рублях после категорийных скидок. */
+    public function getTotalAfterCategoryDiscount(): float;
 }

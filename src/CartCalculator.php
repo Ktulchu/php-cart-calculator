@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ktulchu\CartCalculator;
 
 use InvalidArgumentException;
+use Ktulchu\CartCalculator\Internal\CategoryDiscounts;
 use Ktulchu\CartCalculator\Internal\DecimalQuantity;
 use OverflowException;
 
@@ -14,8 +15,10 @@ final class CartCalculator implements CartCalculatorInterface
     {
         $positions = $this->groupPositions($request->getPositions());
         $roundToWholeRubles = $request->shouldRoundToWholeRubles();
+        $categoryDiscounts = new CategoryDiscounts($request->getCategories(), $request->getCalculationTime());
         $lines = [];
         $totalInKopecks = 0;
+        $discountTotalInKopecks = 0;
 
         foreach ($positions as [$productId, $quantity]) {
             $product = $request->findProduct($productId);
@@ -31,10 +34,28 @@ final class CartCalculator implements CartCalculatorInterface
             }
 
             $totalInKopecks += $lineInKopecks;
-            $lines[] = new CartLine($productId, $quantity->toFloat(), $lineInKopecks / 100.0);
+            $percent = $categoryDiscounts->forProduct($product->getCategoryIds());
+            $discount = $percent > 0.0
+                ? DecimalQuantity::fromFloat($percent)->percentageOf($lineInKopecks, $roundToWholeRubles)
+                : 0;
+            // Сумма скидок ограничена уже проверенной исходной стоимостью корзины.
+            $discountTotalInKopecks += $discount;
+            $lines[] = new CartLine(
+                $productId,
+                $quantity->toFloat(),
+                $lineInKopecks / 100.0,
+                $percent,
+                $discount / 100.0,
+                ($lineInKopecks - $discount) / 100.0,
+            );
         }
 
-        return new CartResult($lines, $totalInKopecks / 100.0);
+        return new CartResult(
+            $lines,
+            $totalInKopecks / 100.0,
+            $discountTotalInKopecks / 100.0,
+            ($totalInKopecks - $discountTotalInKopecks) / 100.0,
+        );
     }
 
     /**

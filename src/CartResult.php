@@ -7,8 +7,12 @@ namespace Ktulchu\CartCalculator;
 final readonly class CartResult implements CartResultInterface
 {
     /** @param list<CartLineInterface> $lines */
-    public function __construct(private array $lines, private float $originalTotal)
-    {
+    public function __construct(
+        private array $lines,
+        private float $originalTotal,
+        private float $categoryDiscountAmount = 0.0,
+        private ?float $totalAfterCategoryDiscount = null,
+    ) {
     }
 
     public function getLines(): array
@@ -19,5 +23,15 @@ final readonly class CartResult implements CartResultInterface
     public function getOriginalTotal(): float
     {
         return $this->originalTotal;
+    }
+
+    public function getCategoryDiscountAmount(): float
+    {
+        return $this->categoryDiscountAmount;
+    }
+
+    public function getTotalAfterCategoryDiscount(): float
+    {
+        return $this->totalAfterCategoryDiscount ?? $this->originalTotal;
     }
 }
