@@ -1,0 +1,78 @@
+name: Package and stage
+
+on:
+  push:
+    branches: [master, stage]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.2'
+          tools: composer:2
+          coverage: none
+      - run: composer validate --strict
+      - run: composer install --prefer-dist --no-interaction
+      - run: vendor/bin/phpunit
+
+  sync:
+    if: github.ref == 'refs/heads/master'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: merge-master-into-stage
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      stage_sha: ${{ steps.merge.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Merge the tested master revision into stage
+        id: merge
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/stage
+          git switch --detach FETCH_HEAD
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git merge --no-edit "$GITHUB_SHA"; then
+            echo "::error::Cannot merge the tested master revision into stage. Resolve the conflicts on stage."
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/stage
+          printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  demo:
+    needs: sync
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/stage' || needs.sync.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.sync.outputs.stage_sha || github.sha }}
+          persist-credentials: false
+      - name: Start the demo
+        run: docker compose -f demo/compose.yaml up --build --wait --wait-timeout 120
+      - name: Check the demo page
+        run: curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -F 'id="calculator-status"'
+      - name: Print diagnostics
+        if: failure()
+        run: docker compose -f demo/compose.yaml logs
+      - name: Stop Compose
+        if: always()
+        run: docker compose -f demo/compose.yaml down --volumes
