@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ktulchu\CartCalculator;
 
+use Ktulchu\CartCalculator\Contracts\CartLineInterface;
+use Ktulchu\CartCalculator\Contracts\CartResultInterface;
+
 final readonly class CartResult implements CartResultInterface
 {
     /** @param list<CartLineInterface> $lines */

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ktulchu\CartCalculator;
+namespace Ktulchu\CartCalculator\Contracts;
 
 interface ProductInterface
 {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ktulchu\CartCalculator;
 
+use Ktulchu\CartCalculator\Contracts\CartLineInterface;
+
 final readonly class CartLine implements CartLineInterface
 {
     public function __construct(

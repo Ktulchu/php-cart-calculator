@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ktulchu\CartCalculator\Tests\Fixtures;
 
-use Ktulchu\CartCalculator\CategoryInterface;
-use Ktulchu\CartCalculator\CategoryPromotionInterface;
+use Ktulchu\CartCalculator\Contracts\CategoryInterface;
+use Ktulchu\CartCalculator\Contracts\CategoryPromotionInterface;
 
 final readonly class Category implements CategoryInterface
 {

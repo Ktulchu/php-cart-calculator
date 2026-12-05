@@ -6,6 +6,13 @@ namespace Ktulchu\CartCalculator;
 
 use DateTimeImmutable;
 use InvalidArgumentException;
+use Ktulchu\CartCalculator\Contracts\CartPositionInterface;
+use Ktulchu\CartCalculator\Contracts\CartRequestInterface;
+use Ktulchu\CartCalculator\Contracts\CategoryInterface;
+use Ktulchu\CartCalculator\Contracts\DeliveryConditionsInterface;
+use Ktulchu\CartCalculator\Contracts\GiftConditionsInterface;
+use Ktulchu\CartCalculator\Contracts\ProductInterface;
+use Ktulchu\CartCalculator\Contracts\PromoCodeInterface;
 
 final readonly class CartRequest implements CartRequestInterface
 {

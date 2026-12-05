@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ktulchu\CartCalculator\Tests\Fixtures;
 
-use Ktulchu\CartCalculator\ProductInterface;
+use Ktulchu\CartCalculator\Contracts\ProductInterface;
 
 final readonly class Product implements ProductInterface
 {

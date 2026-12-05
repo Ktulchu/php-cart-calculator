@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Ktulchu\CartCalculator;
 
 use InvalidArgumentException;
+use Ktulchu\CartCalculator\Contracts\CartCalculatorInterface;
+use Ktulchu\CartCalculator\Contracts\CartPositionInterface;
+use Ktulchu\CartCalculator\Contracts\CartRequestInterface;
+use Ktulchu\CartCalculator\Contracts\CartResultInterface;
 use Ktulchu\CartCalculator\Internal\CategoryDiscounts;
 use Ktulchu\CartCalculator\Internal\DecimalQuantity;
 use OverflowException;

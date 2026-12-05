@@ -7,8 +7,8 @@ namespace Ktulchu\CartCalculator\Internal;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
-use Ktulchu\CartCalculator\CategoryInterface;
-use Ktulchu\CartCalculator\CategoryPromotionInterface;
+use Ktulchu\CartCalculator\Contracts\CategoryInterface;
+use Ktulchu\CartCalculator\Contracts\CategoryPromotionInterface;
 
 /** @internal */
 final readonly class CategoryDiscounts

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ktulchu\CartCalculator;
 
+use Ktulchu\CartCalculator\Contracts\CartPositionInterface;
+
 final readonly class CartPosition implements CartPositionInterface
 {
     public function __construct(private int|string $productId, private float $quantity)
