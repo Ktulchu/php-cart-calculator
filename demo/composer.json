@@ -1,0 +1,45 @@
+{
+    "name": "ktulchu/php-cart-calculator-demo",
+    "description": "Minimal Yii2 demo for the local cart calculator package",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.2",
+        "ext-pdo_sqlite": "*",
+        "ktulchu/php-cart-calculator": "dev-master",
+        "yiisoft/yii2": "^2.0"
+    },
+    "replace": {
+        "bower-asset/jquery": ">=1.11.0",
+        "bower-asset/inputmask": ">=3.2.0",
+        "bower-asset/punycode": ">=1.3.0",
+        "bower-asset/yii2-pjax": ">=2.0.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../calculator",
+            "options": {
+                "symlink": false,
+                "reference": "config",
+                "versions": {
+                    "ktulchu/php-cart-calculator": "dev-master"
+                }
+            }
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "demo\\": "src/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        },
+        "platform": {
+            "php": "8.2.0"
+        },
+        "sort-packages": true
+    }
+}

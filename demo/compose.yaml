@@ -1,0 +1,20 @@
+name: php-cart-calculator-demo
+
+services:
+  web:
+    build:
+      context: .
+      additional_contexts:
+        calculator: ..
+    ports:
+      - "127.0.0.1:${DEMO_HTTP_PORT:-8080}:8080"
+    volumes:
+      - runtime:/app/runtime
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(file_get_contents('http://127.0.0.1:8080/') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+volumes:
+  runtime:
