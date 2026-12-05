@@ -2,16 +2,19 @@
 
 declare(strict_types=1);
 
-use yii\db\Connection;
+use app\models\User;
+use app\modules\api\Module;
 
 return [
     'id' => 'cart-calculator-demo',
     'basePath' => dirname(__DIR__),
-    'controllerNamespace' => 'demo\controllers',
+    'modules' => [
+        'api' => Module::class,
+    ],
     'components' => [
-        'db' => [
-            'class' => Connection::class,
-            'dsn' => 'sqlite:@runtime/demo.sqlite',
+        'db' => require __DIR__ . '/db.php',
+        'user' => [
+            'identityClass' => User::class,
         ],
     ],
 ];

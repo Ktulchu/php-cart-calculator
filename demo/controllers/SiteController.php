@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace demo\controllers;
+namespace app\controllers;
 
 use Ktulchu\CartCalculator\CartCalculator;
 use Ktulchu\CartCalculator\Contracts\CartCalculatorInterface;
