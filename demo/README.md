@@ -61,13 +61,19 @@ curl -H 'Accept: application/json' http://127.0.0.1:8080/api/catalog
 
 ```json
 {
-  "products": [{"id": 1, "name": "Чёрный чай", "price": 640, "legal_entity_id": 1, "category_ids": [2, 5]}],
-  "categories": [{"id": 2, "name": "Чай", "parent_id": 1, "is_visible": true}],
+  "products": [{"id": 1, "name": "Чёрный чай", "price": 640, "legal_entity_id": 1, "category_ids": [2, 5], "category_discount_percent": 12.5}],
+  "categories": [{
+    "id": 2, "name": "Чай", "parent_id": 1, "is_visible": true,
+    "promotions": [{"id": 2, "percent": 12.5, "start_date": "2020-01-01", "end_date": "2099-12-31", "period_status": "active"}]
+  }],
   "legal_entities": [{"id": 1, "name": "ООО «Чай и кофе»"}],
   "users": [{"id": 1, "username": "regular", "discount_percent": 5}],
-  "delivery_types": [{"code": "standard", "is_express": false, "price": 350}]
+  "delivery_types": [{"code": "standard", "is_express": false, "price": 350, "free_delivery_threshold": 5000}],
+  "gift": {"product_id": 5, "threshold": 5000}
 }
 ```
+
+Поле `category_discount_percent` содержит процент, возвращённый расчётным пакетом для товара. Поле `period_status` описывает календарный период акции по московскому времени (`upcoming`, `active`, `ended`). Видимость категории передаётся в `is_visible`.
 
 ### `POST /api/cart/calculate`
 
@@ -136,6 +142,21 @@ Yii2 возвращает `400` для некорректного JSON или з
 ```json
 [{"field": "items[0].quantity", "message": "Количество должно быть конечным положительным числом."}]
 ```
+
+### `POST /api/promo-code/create`
+
+Создание процентного промокода доступно в локальном демо из блока «Условия заказа».
+
+```sh
+curl -H 'Content-Type: application/json' --data \
+  '{"code":"DEMO12","percent":12,"start_date":"2020-01-01","end_date":"2099-12-31","minimum_amount":null,"uses_original_total":true}' \
+  http://127.0.0.1:8080/api/promo-code/create
+```
+
+Успешный ответ `201 Created` содержит `{"code":"DEMO12"}`. Поле `minimum_amount` можно опустить или передать как `null`.
+`uses_original_total` задаёт базу проверки порога. Значение `true` означает исходную стоимость,
+`false` — стоимость после категорийных и персональной скидок. Даты включительны по московскому времени.
+Создание кода с завершившимся периодом разрешено. Применимость кода проверяется при расчёте корзины.
 
 ## Подключение пакета
 

@@ -1,4 +1,11 @@
 const rubles = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' });
+const percentages = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 20 });
+const promotionLabels = {
+    active: 'Акция действует',
+    ended: 'Акция завершена',
+    upcoming: 'Акция ещё не началась',
+    disabled: 'Акция отключена'
+};
 const buyerNames = { regular: 'Обычный', loyal: 'Постоянный', vip: 'VIP' };
 const rejectionMessages = {
     unknown_code: 'Промокод не найден.',
@@ -20,7 +27,7 @@ async function requestJson(url, options, fallbackMessage) {
     if (!response.ok) {
         if (response.status < 500 && response.headers.get('content-type')?.includes('application/json')) {
             const error = await response.json();
-            throw new Error(error.message || fallbackMessage);
+            throw new Error((Array.isArray(error) ? error[0]?.message : error.message) || fallbackMessage);
         }
         throw new Error(fallbackMessage);
     }
@@ -31,12 +38,17 @@ new Vue({
     el: '#cart-app',
     data: {
         products: [],
+        categories: [],
         sellers: [],
         users: [],
         deliveryTypes: [],
+        giftConditions: null,
         items: [],
         userId: null,
         promoCode: '',
+        promoDraft: {},
+        promoFormError: '',
+        savingPromo: false,
         deliveryType: null,
         catalogLoading: true,
         catalogError: '',
@@ -45,6 +57,7 @@ new Vue({
         calculationError: '',
         result: null,
         lineDiscounts,
+        promotionLabels,
         summaryRows: [
             { field: 'original_total', label: 'Исходная стоимость' },
             { field: 'category_discount_amount', label: 'Категорийные скидки', discount: true },
@@ -55,6 +68,27 @@ new Vue({
         ]
     },
     computed: {
+        standardDelivery() {
+            return this.deliveryTypes.find(type => !type.is_express);
+        },
+        productCategories() {
+            const categories = new Map(this.categories.map(category => [category.id, category]));
+            return Object.fromEntries(this.products.map(product => {
+                const directIds = new Set(product.category_ids);
+                const relatedIds = new Set(directIds);
+                for (const id of relatedIds) {
+                    const parentId = categories.get(id)?.parent_id;
+                    if (parentId != null) {
+                        relatedIds.add(parentId);
+                    }
+                }
+                const related = [...relatedIds].map(id => ({
+                    category: categories.get(id),
+                    isParent: !directIds.has(id)
+                }));
+                return [product.id, related];
+            }));
+        },
         personalDiscount() {
             return this.users.find(user => user.id === this.userId)?.discount_percent ?? 0;
         },
@@ -89,11 +123,12 @@ new Vue({
             try {
                 const catalog = await requestJson('/api/catalog', {}, fallback);
                 this.products = catalog.products;
+                this.categories = catalog.categories;
                 this.sellers = catalog.legal_entities;
                 this.users = catalog.users;
                 this.deliveryTypes = catalog.delivery_types;
-                this.deliveryType = this.deliveryTypes.find(type => !type.is_express)?.code
-                    ?? this.deliveryTypes[0]?.code ?? null;
+                this.giftConditions = catalog.gift;
+                this.deliveryType = this.standardDelivery?.code ?? this.deliveryTypes[0]?.code ?? null;
                 this.catalogReady = true;
                 this.queueCalculation();
             } catch {
@@ -102,8 +137,56 @@ new Vue({
                 this.catalogLoading = false;
             }
         },
+        openPromoDialog() {
+            this.promoDraft = {
+                code: '',
+                percent: '',
+                start_date: '',
+                end_date: '',
+                minimum_amount: '',
+                uses_original_total: true
+            };
+            this.promoFormError = '';
+            this.$refs.promoDialog.showModal();
+        },
+        preventPromoCancel(event) {
+            if (this.savingPromo) {
+                event.preventDefault();
+            }
+        },
+        async createPromoCode() {
+            if (this.savingPromo) {
+                return;
+            }
+            this.savingPromo = true;
+            this.promoFormError = '';
+            const fallback = 'Не удалось создать промокод. Попробуйте ещё раз.';
+            try {
+                const { code } = await requestJson('/api/promo-code/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...this.promoDraft,
+                        minimum_amount: this.promoDraft.minimum_amount === '' ? null : this.promoDraft.minimum_amount
+                    })
+                }, fallback);
+                this.promoCode = code;
+                this.$refs.promoDialog.close();
+                this.queueCalculation();
+            } catch (error) {
+                this.promoFormError = error instanceof TypeError ? fallback : error.message;
+            } finally {
+                this.savingPromo = false;
+            }
+        },
         money(amount) {
             return rubles.format(amount);
+        },
+        percent(value) {
+            return percentages.format(value) + '\u00a0%';
+        },
+        date(value) {
+            return value.split('-').reverse().join('.');
         },
         displayAmount(field, discount = false) {
             if (!this.result) {

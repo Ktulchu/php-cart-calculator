@@ -25,6 +25,7 @@ return [
             'rules' => [
                 'api/catalog' => 'api/catalog/index',
                 'api/cart/calculate' => 'api/cart/calculate',
+                'api/promo-code/create' => 'api/promo-code/create',
             ],
         ],
         'user' => [
