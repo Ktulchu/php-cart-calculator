@@ -19,6 +19,7 @@ final readonly class CartLine implements CartLineInterface
         private ?float $totalAfterPersonalDiscount = null,
         private float $promoCodeDiscountAmount = 0.0,
         private ?float $totalAfterDiscounts = null,
+        private bool $gift = false,
     ) {
     }
 
@@ -70,5 +71,10 @@ final readonly class CartLine implements CartLineInterface
     public function getTotalAfterDiscounts(): float
     {
         return $this->totalAfterDiscounts ?? $this->getTotalAfterPersonalDiscount();
+    }
+
+    public function isGift(): bool
+    {
+        return $this->gift;
     }
 }

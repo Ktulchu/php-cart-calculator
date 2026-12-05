@@ -21,6 +21,8 @@ final readonly class CartResult implements CartResultInterface
         private ?float $totalAfterDiscounts = null,
         private bool $promoCodeApplied = false,
         private ?string $promoCodeRejectionReason = null,
+        private float $deliveryAmount = 0.0,
+        private ?float $orderTotal = null,
     ) {
     }
 
@@ -72,5 +74,15 @@ final readonly class CartResult implements CartResultInterface
     public function getPromoCodeRejectionReason(): ?string
     {
         return $this->promoCodeRejectionReason;
+    }
+
+    public function getDeliveryAmount(): float
+    {
+        return $this->deliveryAmount;
+    }
+
+    public function getOrderTotal(): float
+    {
+        return $this->orderTotal ?? $this->getTotalAfterDiscounts();
     }
 }

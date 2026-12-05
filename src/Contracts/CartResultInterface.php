@@ -34,4 +34,10 @@ interface CartResultInterface
 
     /** @return 'unknown_code'|'code_mismatch'|'outside_period'|'minimum_not_met'|null */
     public function getPromoCodeRejectionReason(): ?string;
+
+    /** Стоимость доставки в рублях. */
+    public function getDeliveryAmount(): float;
+
+    /** Итог заказа в рублях с учётом доставки. */
+    public function getOrderTotal(): float;
 }

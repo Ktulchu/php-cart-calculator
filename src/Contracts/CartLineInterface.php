@@ -32,4 +32,6 @@ interface CartLineInterface
 
     /** Итоговая стоимость строки в рублях после всех скидок. */
     public function getTotalAfterDiscounts(): float;
+
+    public function isGift(): bool;
 }

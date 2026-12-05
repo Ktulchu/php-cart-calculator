@@ -9,6 +9,7 @@ use Ktulchu\CartCalculator\Contracts\CartCalculatorInterface;
 use Ktulchu\CartCalculator\Contracts\CartPositionInterface;
 use Ktulchu\CartCalculator\Contracts\CartRequestInterface;
 use Ktulchu\CartCalculator\Contracts\CartResultInterface;
+use Ktulchu\CartCalculator\Contracts\DeliveryConditionsInterface;
 use Ktulchu\CartCalculator\Internal\CategoryDiscounts;
 use Ktulchu\CartCalculator\Internal\DecimalQuantity;
 use Ktulchu\CartCalculator\Internal\PromoCodeDiscount;
@@ -98,6 +99,23 @@ final class CartCalculator implements CartCalculatorInterface
             );
         }
 
+        $afterDiscountsInKopecks = $afterPersonalInKopecks - $promoTotalInKopecks;
+        $deliveryInKopecks = 0;
+        if ($lines !== []) {
+            $gift = $this->giftLine($request, $afterDiscountsInKopecks);
+            if ($gift !== null) {
+                $lines[] = $gift;
+            }
+            $deliveryInKopecks = $this->deliveryInKopecks(
+                $request->getDeliveryConditions(),
+                $afterDiscountsInKopecks,
+                $roundToWholeRubles,
+            );
+        }
+        if ($deliveryInKopecks > PHP_INT_MAX - $afterDiscountsInKopecks) {
+            throw new OverflowException('Итог заказа не помещается в целое число копеек.');
+        }
+
         return new CartResult(
             $lines,
             $totalInKopecks / 100.0,
@@ -106,10 +124,58 @@ final class CartCalculator implements CartCalculatorInterface
             personalDiscountAmount: $personalTotalInKopecks / 100.0,
             promoCodeDiscountAmount: $promoTotalInKopecks / 100.0,
             totalDiscountAmount: ($categoryTotalInKopecks + $personalTotalInKopecks + $promoTotalInKopecks) / 100.0,
-            totalAfterDiscounts: ($afterPersonalInKopecks - $promoTotalInKopecks) / 100.0,
+            totalAfterDiscounts: $afterDiscountsInKopecks / 100.0,
             promoCodeApplied: $promoPercent !== null,
             promoCodeRejectionReason: $promoRejectionReason,
+            deliveryAmount: $deliveryInKopecks / 100.0,
+            orderTotal: ($afterDiscountsInKopecks + $deliveryInKopecks) / 100.0,
         );
+    }
+
+    private function giftLine(CartRequestInterface $request, int $productsInKopecks): ?CartLine
+    {
+        $conditions = $request->getGiftConditions();
+        if ($conditions === null || !$this->reachesThreshold($productsInKopecks, $conditions->getThreshold())) {
+            return null;
+        }
+
+        $productId = $conditions->getProductId();
+        if ($request->findProduct($productId) === null) {
+            throw new InvalidArgumentException("Неизвестный товар-подарок: {$productId}.");
+        }
+
+        return new CartLine($productId, 1.0, 0.0, gift: true);
+    }
+
+    private function deliveryInKopecks(
+        ?DeliveryConditionsInterface $conditions,
+        int $productsInKopecks,
+        bool $roundToWholeRubles,
+    ): int {
+        if ($conditions === null) {
+            return 0;
+        }
+
+        $price = $conditions->getPrice();
+        $express = $conditions->isExpress();
+        if (!is_finite($price) || $price < 0.0 || ($express && $price === 0.0)) {
+            throw new InvalidArgumentException('Некорректная стоимость доставки.');
+        }
+
+        if (!$express && $this->reachesThreshold($productsInKopecks, $conditions->getFreeDeliveryThreshold())) {
+            return 0;
+        }
+
+        return $price === 0.0 ? 0 : DecimalQuantity::fromFloat($price)->roundUpToKopecks($roundToWholeRubles);
+    }
+
+    private function reachesThreshold(int $productsInKopecks, float $threshold): bool
+    {
+        if (!is_finite($threshold) || $threshold < 0.0) {
+            throw new InvalidArgumentException('Денежный порог должен быть конечным и неотрицательным.');
+        }
+
+        return $threshold === 0.0 || !DecimalQuantity::fromFloat($threshold)->exceedsAmountInKopecks($productsInKopecks);
     }
 
     /**
