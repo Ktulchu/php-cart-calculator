@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ktulchu\CartCalculator\Internal;
+
+use InvalidArgumentException;
+use OverflowException;
+
+/**
+ * Хранит десятичное количество как цифры и число разрядов после точки.
+ *
+ * @internal
+ */
+final readonly class DecimalQuantity
+{
+    private function __construct(private string $digits, private int $scale)
+    {
+    }
+
+    public static function fromFloat(float $quantity): self
+    {
+        if (!is_finite($quantity) || $quantity <= 0.0) {
+            throw new InvalidArgumentException('Количество товара должно быть конечным положительным числом.');
+        }
+
+        // Берём кратчайшую десятичную запись, которая восстанавливает входной float.
+        $precision = 1;
+        do {
+            $decimal = sprintf('%.*h', $precision++, $quantity);
+        } while ((float) $decimal !== $quantity);
+
+        $parts = explode('e', $decimal);
+        [$whole, $fraction] = array_pad(explode('.', $parts[0]), 2, '');
+        $scale = strlen($fraction) - (int) ($parts[1] ?? 0);
+        $digits = ltrim($whole . $fraction, '0');
+
+        if ($scale < 0) {
+            return new self($digits . str_repeat('0', -$scale), 0);
+        }
+
+        return new self($digits, $scale);
+    }
+
+    public function add(self $other): self
+    {
+        $scale = max($this->scale, $other->scale);
+        $left = $this->digits . str_repeat('0', $scale - $this->scale);
+        $right = $other->digits . str_repeat('0', $scale - $other->scale);
+        $length = max(strlen($left), strlen($right));
+        $left = str_pad($left, $length, '0', STR_PAD_LEFT);
+        $right = str_pad($right, $length, '0', STR_PAD_LEFT);
+        $carry = 0;
+        $reversed = '';
+
+        for ($index = $length - 1; $index >= 0; --$index) {
+            $sum = (int) $left[$index] + (int) $right[$index] + $carry;
+            $reversed .= (string) ($sum % 10);
+            $carry = intdiv($sum, 10);
+        }
+
+        return new self(ltrim($carry . strrev($reversed), '0'), $scale);
+    }
+
+    public function toFloat(): float
+    {
+        return (float) ($this->digits . 'e-' . $this->scale);
+    }
+
+    public function costInKopecks(int $unitPriceInKopecks, bool $roundToWholeRubles): int
+    {
+        // Цена задана в целых рублях. Поразрядное умножение на эту величину не переполняет int.
+        $unitRubles = intdiv($unitPriceInKopecks, 100);
+        $carry = 0;
+        $reversed = '';
+        for ($index = strlen($this->digits) - 1; $index >= 0; --$index) {
+            $product = (int) $this->digits[$index] * $unitRubles + $carry;
+            $reversed .= (string) ($product % 10);
+            $carry = intdiv($product, 10);
+        }
+        $digits = ltrim($carry . strrev($reversed), '0');
+
+        $kopecksPerUnit = $roundToWholeRubles ? 100 : 1;
+        $precision = $roundToWholeRubles ? 0 : 2;
+        $shift = $this->scale - $precision;
+        $increment = 0;
+
+        if ($shift > 0) {
+            $length = max(0, strlen($digits) - $shift);
+            $whole = substr($digits, 0, $length) ?: '0';
+            $fraction = substr($digits, $length);
+            $increment = trim($fraction, '0') === '' ? 0 : 1;
+        } else {
+            $whole = $digits . str_repeat('0', -$shift);
+        }
+
+        $units = (int) $whole;
+        if ((string) $units !== $whole || $units > intdiv(PHP_INT_MAX, $kopecksPerUnit) - $increment) {
+            throw new OverflowException('Стоимость товарной строки не помещается в целое число копеек.');
+        }
+
+        return ($units + $increment) * $kopecksPerUnit;
+    }
+}
