@@ -40,4 +40,11 @@ interface CartResultInterface
 
     /** Итог заказа в рублях с учётом доставки. */
     public function getOrderTotal(): float;
+
+    /**
+     * Платежи по юридическим лицам, суммы в рублях.
+     *
+     * @return list<array{legal_entity_id: int|string, amount: float}>
+     */
+    public function getPayments(): array;
 }

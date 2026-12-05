@@ -9,7 +9,10 @@ use Ktulchu\CartCalculator\Contracts\CartResultInterface;
 
 final readonly class CartResult implements CartResultInterface
 {
-    /** @param list<CartLineInterface> $lines */
+    /**
+     * @param list<CartLineInterface> $lines
+     * @param list<array{legal_entity_id: int|string, amount: float}> $payments
+     */
     public function __construct(
         private array $lines,
         private float $originalTotal,
@@ -23,6 +26,7 @@ final readonly class CartResult implements CartResultInterface
         private ?string $promoCodeRejectionReason = null,
         private float $deliveryAmount = 0.0,
         private ?float $orderTotal = null,
+        private array $payments = [],
     ) {
     }
 
@@ -84,5 +88,10 @@ final readonly class CartResult implements CartResultInterface
     public function getOrderTotal(): float
     {
         return $this->orderTotal ?? $this->getTotalAfterDiscounts();
+    }
+
+    public function getPayments(): array
+    {
+        return $this->payments;
     }
 }

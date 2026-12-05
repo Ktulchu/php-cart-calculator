@@ -14,6 +14,7 @@ use Ktulchu\CartCalculator\Internal\CategoryDiscounts;
 use Ktulchu\CartCalculator\Internal\DecimalQuantity;
 use Ktulchu\CartCalculator\Internal\PromoCodeDiscount;
 use Ktulchu\CartCalculator\Internal\PromotionPeriod;
+use LogicException;
 use OverflowException;
 
 final class CartCalculator implements CartCalculatorInterface
@@ -60,6 +61,7 @@ final class CartCalculator implements CartCalculatorInterface
             $personalTotalInKopecks += $personalDiscount;
             $linesBeforePromo[] = [
                 'productId' => $productId,
+                'legalEntityId' => $product->getLegalEntityId(),
                 'quantity' => $quantity->toFloat(),
                 'original' => $lineInKopecks,
                 'categoryPercent' => $categoryPercent,
@@ -81,10 +83,15 @@ final class CartCalculator implements CartCalculatorInterface
         $promoRate = $promoPercent !== null && $promoPercent > 0.0 ? DecimalQuantity::fromFloat($promoPercent) : null;
 
         $lines = [];
+        $paymentsInKopecks = [];
         $promoTotalInKopecks = 0;
         foreach ($linesBeforePromo as $line) {
             $promoDiscount = $promoRate?->percentageOf($line['afterPersonal'], $roundToWholeRubles) ?? 0;
             $promoTotalInKopecks += $promoDiscount;
+            $lineTotal = $line['afterPersonal'] - $promoDiscount;
+            if ($lineTotal > 0) {
+                $this->addPayment($paymentsInKopecks, $line['legalEntityId'], $lineTotal);
+            }
             $lines[] = new CartLine(
                 $line['productId'],
                 $line['quantity'],
@@ -95,25 +102,31 @@ final class CartCalculator implements CartCalculatorInterface
                 personalDiscountAmount: $line['personalDiscount'] / 100.0,
                 totalAfterPersonalDiscount: $line['afterPersonal'] / 100.0,
                 promoCodeDiscountAmount: $promoDiscount / 100.0,
-                totalAfterDiscounts: ($line['afterPersonal'] - $promoDiscount) / 100.0,
+                totalAfterDiscounts: $lineTotal / 100.0,
             );
         }
 
         $afterDiscountsInKopecks = $afterPersonalInKopecks - $promoTotalInKopecks;
+        $deliveryConditions = null;
         $deliveryInKopecks = 0;
         if ($lines !== []) {
             $gift = $this->giftLine($request, $afterDiscountsInKopecks);
             if ($gift !== null) {
                 $lines[] = $gift;
             }
-            $deliveryInKopecks = $this->deliveryInKopecks(
-                $request->getDeliveryConditions(),
-                $afterDiscountsInKopecks,
-                $roundToWholeRubles,
-            );
+            $deliveryConditions = $request->getDeliveryConditions();
+            $deliveryInKopecks = $this->deliveryInKopecks($deliveryConditions, $afterDiscountsInKopecks, $roundToWholeRubles);
         }
         if ($deliveryInKopecks > PHP_INT_MAX - $afterDiscountsInKopecks) {
             throw new OverflowException('Итог заказа не помещается в целое число копеек.');
+        }
+        if ($deliveryConditions !== null && $deliveryInKopecks > 0) {
+            $this->addPayment($paymentsInKopecks, $deliveryConditions->getLegalEntityId(), $deliveryInKopecks);
+        }
+
+        $orderTotalInKopecks = $afterDiscountsInKopecks + $deliveryInKopecks;
+        if (array_sum(array_column($paymentsInKopecks, 'amountInKopecks')) !== $orderTotalInKopecks) {
+            throw new LogicException('Сумма платежей не совпадает с итогом заказа.');
         }
 
         return new CartResult(
@@ -128,8 +141,21 @@ final class CartCalculator implements CartCalculatorInterface
             promoCodeApplied: $promoPercent !== null,
             promoCodeRejectionReason: $promoRejectionReason,
             deliveryAmount: $deliveryInKopecks / 100.0,
-            orderTotal: ($afterDiscountsInKopecks + $deliveryInKopecks) / 100.0,
+            orderTotal: $orderTotalInKopecks / 100.0,
+            payments: array_values(array_map(static fn (array $payment): array => [
+                'legal_entity_id' => $payment['legalEntityId'],
+                'amount' => $payment['amountInKopecks'] / 100.0,
+            ], $paymentsInKopecks)),
         );
+    }
+
+    /** @param array<string, array{legalEntityId: int|string, amountInKopecks: int}> $payments */
+    private function addPayment(array &$payments, int|string $id, int $amountInKopecks): void
+    {
+        // Префикс сохраняет тип идентификатора при использовании ключей массива PHP.
+        $key = is_int($id) ? 'int:' . $id : 'string:' . $id;
+        $payments[$key] ??= ['legalEntityId' => $id, 'amountInKopecks' => 0];
+        $payments[$key]['amountInKopecks'] += $amountInKopecks;
     }
 
     private function giftLine(CartRequestInterface $request, int $productsInKopecks): ?CartLine
